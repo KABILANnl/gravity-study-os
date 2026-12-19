@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>Gravity Study OS — Mobile v3.3</title>
+  <meta name="theme-color" content="#0d0d10" />
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    :root {
+      --bg: #0d0d10; --card: #16161b; --card-hi: #1d1d25; --border: #252531;
+      --crimson: #e0314b; --crimson-soft: rgba(224,49,75,0.16);
+      --amber: #e8a23b; --amber-soft: rgba(232,162,59,0.16);
+      --emerald: #2fb37c; --emerald-soft: rgba(47,179,124,0.16);
+      --blue: #5ea0ff; --blue-soft: rgba(94,160,255,0.16);
+      --text: #f2f2f5; --text-2: #a0a0b0; --muted: #686878;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: calc(16px + env(safe-area-inset-top, 0px)) 14px calc(48px + env(safe-area-inset-bottom, 0px));
+      background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif; font-size: 14px;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .brand { font-weight: 800; letter-spacing: 0.08em; font-size: 13px; display: flex; align-items: center; gap: 7px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--crimson); }
+    .pill { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: var(--card-hi); border: 1px solid var(--border); color: var(--text-2); white-space: nowrap; }
+    .pill-ok { background: var(--emerald-soft); border-color: rgba(47,179,124,0.45); color: var(--emerald); }
+    .pill-warn { background: var(--amber-soft); border-color: rgba(232,162,59,0.45); color: var(--amber); }
+    .date-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .plan-banner { background: var(--card-hi); border: 1px solid rgba(224,49,75,0.4); border-radius: 10px; padding: 9px 11px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+    .plan-banner.hidden { display: none; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .clock { font-family: ui-monospace, monospace; font-size: 46px; font-weight: 800; text-align: center; margin: 10px 0; font-variant-numeric: tabular-nums; }
+    .clock.running { color: #f03e58; }
+    .clock.overflow { color: var(--emerald); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center; }
+    .row-between { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .btn { background: var(--card-hi); border: 1px solid var(--border); color: var(--text); padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-crimson { background: var(--crimson); border-color: var(--crimson); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-active { background: var(--amber-soft); border-color: rgba(232,162,59,0.55); color: var(--amber); }
+    .chip { background: transparent; border: 1px solid var(--border); color: var(--text-2); padding: 5px 11px; border-radius: 99px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .chip.active { background: var(--crimson-soft); border-color: var(--crimson); color: #ff8093; }
+    .chip.active-ef { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
+    .input { width: 100%; background: #101014; border: 1px solid var(--border); color: var(--text); padding: 9px 10px; border-radius: 8px; font-size: 13px; }
+    .cyc { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .cyc:last-child { border-bottom: none; }
+    .cyc.done { opacity: 0.68; }
+    .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 5px; border: none; cursor: pointer; }
+    .b-deep { background: var(--crimson-soft); color: #ff7a8e; }
+    .b-light { background: #22222c; color: var(--text-2); }
+    .stamp-btn { background: transparent; border: none; border-bottom: 1px dashed rgba(160,160,176,0.4); color: var(--text-2); font-family: ui-monospace, monospace; font-size: 11.5px; padding: 0 2px; cursor: pointer; }
+    h2 { margin: 0 0 8px; font-size: 15px; }
+    .muted { color: var(--text-2); font-size: 12px; }
+    details summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text-2); user-select: none; }
+    .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #1f1f29; border: 1px solid var(--crimson); padding: 9px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; display: none; z-index: 50; max-width: 92vw; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand"><span class="dot"></span>STUDY OS · v3.3</div>
+      <span class="pill" id="syncBadge">Sync off</span>
+    </div>
+
+    <div class="date-bar">
+      <button class="btn btn-sm" id="btnPrevDay">◀</button>
+      <span class="pill" id="datePill"></span>
+      <button class="btn btn-sm" id="btnNextDay">▶</button>
+    </div>
+
+    <!-- Yesterday's Cycle I Plan Banner -->
+    <div class="plan-banner hidden" id="planBanner">
+      <span id="planBannerText"></span>
+      <div class="row" style="gap:5px;flex-wrap:nowrap">
+        <button class="btn btn-crimson btn-sm" id="btnFillPlan">+ Fill</button>
+        <button class="btn btn-sm" id="btnDismissPlan">✕</button>
+      </div>
+    </div>
+
+    <!-- Timer Card -->
+    <div class="card">
+      <div class="row" style="margin-bottom:6px">
+        <button class="chip active" id="mFocus">Focus 50m</button>
+        <button class="chip" id="mBreak">Break 10m</button>
+        <button class="chip" id="mLunch">🍽 Lunch 30m</button>
+      </div>
+      <div class="muted" style="text-align:center" id="activeCycleTag">Cycle I · Deep</div>
+      <div class="clock" id="clock">50:00</div>
+      <div class="row">
+        <button class="btn btn-crimson" id="btnToggle">Start</button>
+        <button class="btn" id="btnReset">Reset</button>
+        <button class="btn" id="btnMarkNow">✓ Done</button>
+      </div>
+    </div>
+
+    <!-- Cycles -->
+    <div class="card">
+      <div class="row-between">
+        <h2 style="margin:0">Cycles</h2>
+        <div class="row" style="gap:6px">
+          <button class="btn btn-sm" id="btnLowEnergy">⚡ Low-Energy</button>
+          <span class="pill" id="countPill">0 / 6</span>
+        </div>
+      </div>
+      <div id="cyclesBox"></div>
+    </div>
+
+    <!-- Minimal 3-Field Nightly Close -->
+    <div class="card">
+      <h2>Nightly Close</h2>
+      <div class="row" style="justify-content:flex-start;margin-bottom:10px" id="markGroup">
+        <button class="chip" data-m="X">X Hit</button>
+        <button class="chip" data-m="HALF">½ Half</button>
+        <button class="chip" data-m="R">R Rest</button>
+        <button class="chip" data-m="EF">EF External</button>
+        <button class="chip" data-m="O">O Miss</button>
+      </div>
+      <div class="row" style="justify-content:flex-start;margin-bottom:10px" id="sleepGroup">
+        <button class="chip" data-s="1">Slept 7+h</button>
+        <button class="chip" data-s="0">Slept &lt;7h</button>
+      </div>
+      <input class="input" id="inTomorrow" placeholder="Tomorrow's Cycle I topic..." />
+    </div>
+
+    <!-- Google Drive Auto-Sync Settings -->
+    <div class="card">
+      <div class="row-between">
+        <h2 style="margin:0">☁ Google Drive Sync</h2>
+        <button class="btn btn-crimson btn-sm" id="btnSyncNow">🔄 Sync Now</button>
+      </div>
+      <p class="muted" id="syncStatusText" style="margin:0 0 8px">Auto-syncs with your PC via Google Drive (works on 5G &amp; offline queue).</p>
+      <details id="syncSettingsDrawer">
+        <summary>Configure Drive Sync URL &amp; PIN</summary>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+          <input class="input" id="inDriveUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+          <input class="input" id="inDrivePin" type="password" placeholder="Your secret Sync PIN" />
+          <div class="row" style="justify-content:flex-start">
+            <button class="btn btn-crimson btn-sm" id="btnSaveSyncCfg">Save &amp; Sync</button>
+            <button class="btn btn-sm" id="btnCopySync">📋 Copy JSON Fallback</button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    "use strict";
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    const ROMAN = ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"];
+    const LEVELS = {
+      part_time_4: { label: "Part-Time 4", total: 4, deep: 3 },
+      starter_6: { label: "Starter 6", total: 6, deep: 5 },
+      builder_9: { label: "Builder 9", total: 9, deep: 5 },
+      full_12: { label: "Full 12", total: 12, deep: 5 },
+    };
+    const STORE_KEY = "study_os_mobile_days_v3";
+    const CFG_KEY = "study_os_drive_cfg_v32";
+    const PENDING_KEY = "study_os_pending_sync_v32";
+    const TIMER_KEY = "study_os_mobile_timer_v33";
+    const FOCUS_MIN = 50;
+
+    function localYMD(d = new Date()) {
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    }
+    function shiftYMD(ymd, delta) {
+      const [y, m, d] = ymd.split("-").map(Number);
+      return localYMD(new Date(y, m - 1, d + delta));
+    }
+    function hhmm(d = new Date()) {
+      return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+    }
+    function parseMin(str) {
+      const [h, m] = (str || "00:00").split(":").map(Number);
+      return (isNaN(h) ? 0 : h) * 60 + (isNaN(m) ? 0 : m);
+    }
+    function minsToHHMM(totalMin) {
+      const w = ((totalMin % 1440) + 1440) % 1440;
+      return `${String(Math.floor(w / 60)).padStart(2,"0")}:${String(w % 60).padStart(2,"0")}`;
+    }
+    function diffHHMM(s, e) {
+      if (!/^\d{2}:\d{2}$/.test(s || "") || !/^\d{2}:\d{2}$/.test(e || "")) return 0;
+      const sm = parseMin(s), em = parseMin(e);
+      return em >= sm ? em - sm : (1440 - sm) + em;
+    }
+    function nowIso() { return new Date().toISOString(); }
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.style.display = "block";
+      clearTimeout(toast._t); toast._t = setTimeout(() => el.style.display = "none", 2600);
+    }
+
+    function getLevelCfg(dayObj) {
+      const base = LEVELS[dayObj.level] || LEVELS.starter_6;
+      const total = dayObj.low_energy_mode ? Math.max(1, Math.ceil(base.total / 2)) : base.total;
+      return { ...base, total, deep: Math.min(base.deep, total) };
+    }
+
+    function makeEmptyCycle(n, deepCount) {
+      return { cycle_num: n, title: "", mode: n <= deepCount ? "deep" : "light", status: "pending", actual_start: "", actual_end: "", paused_min: 0, updated_at: "" };
+    }
+
+    function makeEmptyDay(dateStr, levelKey = "starter_6") {
+      const base = LEVELS[levelKey] || LEVELS.starter_6;
+      const cycs = [];
+      for (let n = 1; n <= 12; n++) cycs.push(makeEmptyCycle(n, base.deep));
+      return {
+        date: dateStr, level: levelKey, low_energy_mode: 0, streak_mark: "", sleep_7h: 1, tomorrow_first: "", updated_at: "",
+        cycles: cycs
+      };
+    }
+
+    function ensureDayCycles(d) {
+      const base = LEVELS[d.level] || LEVELS.starter_6;
+      const map = Object.fromEntries((d.cycles || []).map(c => [Number(c.cycle_num), c]));
+      const list = [];
+      for (let n = 1; n <= 12; n++) {
+        list.push(map[n] ? { ...makeEmptyCycle(n, base.deep), ...map[n], cycle_num: n } : makeEmptyCycle(n, base.deep));
+      }
+      d.cycles = list;
+      if (d.sleep_7h === undefined || d.sleep_7h === null) d.sleep_7h = 1;
+      return d;
+    }
+
+    function isDayActive(d) {
+      if (!d) return false;
+      return Boolean(
+        (d.streak_mark && d.streak_mark.trim()) ||
+        (Number(d.sleep_7h ?? 1) === 0 && d.updated_at && d.updated_at.trim()) ||
+        (d.tomorrow_first && d.tomorrow_first.trim()) ||
+        (d.cycles || []).some(c => c.status === "done" || (c.title && c.title.trim()))
+      );
+    }
+
+    let currentDate = localYMD();
+    let planDismissed = false;
+    let days = {};
+    try { days = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch {}
+    let cfg = { url: "", pin: "", lastSync: "", defaultLevel: "starter_6" };
+    try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem(CFG_KEY) || "{}") }; } catch {}
+    let pendingSync = localStorage.getItem(PENDING_KEY) === "1";
+    let syncing = false;
+    let syncDebounce = null;
+    let wakeLock = null;
+
+    function ensureDay(dt) {
+      if (!days[dt]) days[dt] = makeEmptyDay(dt, cfg.defaultLevel || "starter_6");
+      return ensureDayCycles(days[dt]);
+    }
+    ensureDay(currentDate);
+
+    function saveDays(markDirty = true) {
+      localStorage.setItem(STORE_KEY, JSON.stringify(days));
+      if (markDirty) {
+        pendingSync = true;
+        localStorage.setItem(PENDING_KEY, "1");
+        updateSyncBadge();
+        scheduleAutoSync();
+      }
+    }
+    function saveCfg() { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
+
+    // Screen Wake Lock while timer is running
+    async function syncWakeLock(shouldHold) {
+      if (!("wakeLock" in navigator)) return;
+      try {
+        if (shouldHold && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request("screen");
+          wakeLock.addEventListener("release", () => { wakeLock = null; });
+        } else if (!shouldHold && wakeLock) {
+          await wakeLock.release();
+          wakeLock = null;
+        }
+      } catch {}
+    }
+
+    // Persistent Phone Timer (with Midnight Reset Guard)
+    const defaultTimer = () => ({ date: localYMD(), mode: "focus", cycleNum: 1, running: false, overflow: false, overflowStart: 0, endTime: 0, remSec: FOCUS_MIN * 60 });
+    let timer = defaultTimer();
+    try {
+      const savedT = JSON.parse(localStorage.getItem(TIMER_KEY) || "null");
+      if (savedT && savedT.date === localYMD()) {
+        timer = { ...defaultTimer(), ...savedT };
+      } else {
+        localStorage.removeItem(TIMER_KEY);
+      }
+    } catch {}
+    function saveTimer() {
+      timer.date = localYMD();
+      localStorage.setItem(TIMER_KEY, JSON.stringify(timer));
+      syncWakeLock(timer.running);
+    }
+    function durSec(m) { return m === "break" ? 600 : m === "lunch" ? 1800 : FOCUS_MIN * 60; }
+
+    function updateSyncBadge() {
+      const b = document.getElementById("syncBadge");
+      const st = document.getElementById("syncStatusText");
+      if (!cfg.url || !cfg.pin) {
+        b.textContent = "Setup Drive Sync";
+        b.className = "pill";
+        st.textContent = "Open settings below to paste your Google Apps Script URL & PIN.";
+        return;
+      }
+      if (syncing) { b.textContent = "Syncing..."; b.className = "pill pill-warn"; return; }
+      if (pendingSync) {
+        b.textContent = navigator.onLine ? "Pending sync" : "Offline · queued";
+        b.className = "pill pill-warn";
+        st.textContent = "Changes saved locally — will auto-sync to Google Drive when online.";
+        return;
+      }
+      b.textContent = "☁ Synced";
+      b.className = "pill pill-ok";
+      st.textContent = cfg.lastSync ? `Last synced: ${cfg.lastSync}` : "Connected to Google Drive.";
+    }
+
+    // Fixed Placeholder Merge: untouched local placeholders never beat synced remote cycles
+    function mergeCycleLocal(ex, inc) {
+      if (!ex) return inc;
+      const exTs = String(ex.updated_at || "");
+      const incTs = String(inc.updated_at || "");
+      const exUntouched = !exTs && !String(ex.title || "").trim() && ex.status !== "done";
+      if (exUntouched) {
+        return { ...ex, ...inc, mode: inc.mode || ex.mode || "deep", paused_min: Math.max(Number(ex.paused_min || 0), Number(inc.paused_min || 0)) };
+      }
+      const incNewer = Boolean(incTs && (!exTs || incTs >= exTs));
+      return {
+        cycle_num: Number(inc.cycle_num || ex.cycle_num),
+        title: incNewer ? (inc.title ?? ex.title ?? "") : (ex.title || inc.title || ""),
+        mode: incNewer ? (inc.mode || ex.mode || "deep") : (ex.mode || inc.mode || "deep"),
+        status: incNewer ? (inc.status || ex.status || "pending") : (ex.status === "done" || inc.status === "done" ? "done" : "pending"),
+        actual_start: incNewer ? (inc.actual_start || ex.actual_start || "") : (ex.actual_start || inc.actual_start || ""),
+        actual_end: incNewer ? (inc.actual_end || ex.actual_end || "") : (ex.actual_end || inc.actual_end || ""),
+        paused_min: Math.max(Number(ex.paused_min || 0), Number(inc.paused_min || 0)),
+        updated_at: incNewer ? incTs : exTs
+      };
+    }
+
+    function mergeRemoteDays(remoteDays) {
+      if (!Array.isArray(remoteDays)) return;
+      for (const inc of remoteDays) {
+        if (!inc || !inc.date) continue;
+        if (inc.level && LEVELS[inc.level]) { cfg.defaultLevel = inc.level; saveCfg(); }
+        const ex = days[inc.date] ? ensureDayCycles(days[inc.date]) : null;
+        if (!ex) {
+          const base = makeEmptyDay(inc.date, inc.level || cfg.defaultLevel || "starter_6");
+          const map = Object.fromEntries(base.cycles.map(c => [c.cycle_num, c]));
+          (inc.cycles || []).forEach(c => { if (c.cycle_num >= 1 && c.cycle_num <= 12) map[c.cycle_num] = mergeCycleLocal(map[c.cycle_num], c); });
+          days[inc.date] = {
+            ...base, ...inc,
+            low_energy_mode: Number(inc.low_energy_mode || 0),
+            sleep_7h: inc.sleep_7h === undefined || inc.sleep_7h === null ? 1 : Number(inc.sleep_7h),
+            cycles: Array.from({ length: 12 }, (_, i) => map[i + 1])
+          };
+        } else {
+          const exTs = String(ex.updated_at || "");
+          const incTs = String(inc.updated_at || "");
+          const incNewer = Boolean(incTs && (!exTs || incTs >= exTs));
+          const map = Object.fromEntries(ex.cycles.map(c => [c.cycle_num, c]));
+          (inc.cycles || []).forEach(c => { if (c.cycle_num >= 1 && c.cycle_num <= 12) map[c.cycle_num] = mergeCycleLocal(map[c.cycle_num], c); });
+          days[inc.date] = {
+            ...ex,
+            level: incNewer ? (inc.level || ex.level) : (ex.level || inc.level || "starter_6"),
+            low_energy_mode: incNewer && inc.low_energy_mode !== undefined ? Number(inc.low_energy_mode) : Number(ex.low_energy_mode || 0),
+            streak_mark: incNewer && inc.streak_mark !== undefined ? inc.streak_mark : (ex.streak_mark || inc.streak_mark || ""),
+            sleep_7h: incNewer && inc.sleep_7h !== undefined ? Number(inc.sleep_7h) : Number(ex.sleep_7h ?? 1),
+            tomorrow_first: incNewer && inc.tomorrow_first ? inc.tomorrow_first : (ex.tomorrow_first || inc.tomorrow_first || ""),
+            updated_at: incNewer ? incTs : exTs,
+            cycles: Array.from({ length: 12 }, (_, i) => map[i + 1])
+          };
+        }
+      }
+      saveDays(false);
+    }
+
+    async function syncWithDrive(manual = false) {
+      if (!cfg.url || !cfg.pin) {
+        if (manual) { document.getElementById("syncSettingsDrawer").open = true; toast("Enter your Google Apps Script URL & PIN first"); }
+        updateSyncBadge(); return;
+      }
+      if (!navigator.onLine) { updateSyncBadge(); if (manual) toast("Offline — changes queued for auto-sync"); return; }
+      if (syncing) return;
+      syncing = true; updateSyncBadge();
+      try {
+        const activeDays = Object.values(days).filter(isDayActive).map(d => {
+          const lvl = getLevelCfg(d);
+          return { ...d, cycles: d.cycles.filter(c => c.cycle_num <= lvl.total || c.status === "done" || (c.title && c.title.trim())) };
+        });
+        const res = await fetch(cfg.url, {
+          method: "POST", redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ pin: cfg.pin, action: "sync", days: activeDays })
+        });
+        const j = await res.json();
+        if (j && j.ok) {
+          mergeRemoteDays(j.days);
+          pendingSync = false; localStorage.setItem(PENDING_KEY, "0");
+          cfg.lastSync = hhmm(); saveCfg();
+          render();
+          if (manual) toast("Synced with Google Drive!");
+        } else if (manual) { toast(`Sync error: ${(j && j.error) || "Check URL/PIN"}`); }
+      } catch {
+        if (manual) toast("Network error — changes stay queued locally");
+      } finally { syncing = false; updateSyncBadge(); }
+    }
+
+    function scheduleAutoSync() {
+      clearTimeout(syncDebounce);
+      if (!cfg.url || !cfg.pin) return;
+      syncDebounce = setTimeout(() => syncWithDrive(false), 1500);
+    }
+
+    function maybeAutoSetStreak(d) {
+      const lvl = getLevelCfg(d);
+      const doneCnt = d.cycles.slice(0, lvl.total).filter(c => c.status === "done").length;
+      if (doneCnt < lvl.total) return;
+      const cur = d.streak_mark || "";
+      const target = d.low_energy_mode ? "HALF" : "X";
+      if (cur === "" || (cur === "HALF" && !d.low_energy_mode && target === "X")) {
+        d.streak_mark = target;
+        d.updated_at = nowIso();
+        toast(`All ${lvl.total} cycles done — Streak auto-marked ${target === "HALF" ? "½" : "X"}!`);
+      }
+    }
+
+    function maybePromptOverrunSplit(d, cycleNum, startStr, endStr) {
+      const lvl = getLevelCfg(d);
+      const nextNum = cycleNum + 1;
+      if (nextNum > lvl.total) return false;
+      const nextC = d.cycles[nextNum - 1];
+      if (!nextC || nextC.status === "done") return false;
+      const elapsed = diffHHMM(startStr, endStr);
+      if (elapsed < FOCUS_MIN + 15 || elapsed > FOCUS_MIN * 3) return false;
+
+      const extra = elapsed - FOCUS_MIN;
+      const capEnd = minsToHHMM(parseMin(startStr) + FOCUS_MIN);
+      const remNext = Math.max(0, FOCUS_MIN - extra);
+      const rCur = ROMAN[cycleNum - 1] || cycleNum;
+      const rNxt = ROMAN[nextNum - 1] || nextNum;
+      const detail = extra >= FOCUS_MIN
+        ? `mark Cycle ${rNxt} Done (${capEnd}–${endStr})`
+        : `roll ${extra}m into Cycle ${rNxt} (${remNext}m left on timer)`;
+
+      if (!window.confirm(`Cycle ${rCur} ran ${elapsed}m (${extra}m over ${FOCUS_MIN}m).\n\nCap Cycle ${rCur} at ${startStr}–${capEnd} and ${detail}?`)) {
+        return false;
+      }
+      const ts = nowIso();
+      const curC = d.cycles[cycleNum - 1];
+      curC.actual_start = startStr; curC.actual_end = capEnd; curC.status = "done"; curC.updated_at = ts;
+      if (!nextC.title && curC.title) nextC.title = curC.title;
+      nextC.actual_start = capEnd;
+      if (extra >= FOCUS_MIN) {
+        nextC.status = "done"; nextC.actual_end = endStr; nextC.updated_at = ts;
+        toast(`Split: Cycle ${rCur} (${startStr}–${capEnd}) + Cycle ${rNxt} Done!`);
+      } else {
+        nextC.updated_at = ts;
+        timer.mode = "focus"; timer.cycleNum = nextNum; timer.running = false; timer.overflow = false; timer.remSec = remNext * 60;
+        saveTimer();
+        toast(`Split: Cycle ${rCur} capped at ${capEnd} · Cycle ${rNxt} at ${remNext}:00`);
+      }
+      d.updated_at = ts;
+      maybeAutoSetStreak(d);
+      saveDays(true); render(); tick();
+      return true;
+    }
+
+    function chime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.setValueAtTime(700, ctx.currentTime);
+        g.gain.setValueAtTime(0.18, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+        o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.62);
+      } catch {}
+    }
+
+    function getYesterdayPlan() {
+      for (let back = 1; back <= 3; back++) {
+        const prev = days[shiftYMD(currentDate, -back)];
+        if (prev && prev.tomorrow_first && prev.tomorrow_first.trim()) {
+          return { date: prev.date, topic: prev.tomorrow_first.trim() };
+        }
+      }
+      return null;
+    }
+
+    function render() {
+      const d = ensureDay(currentDate);
+      const lvl = getLevelCfg(d);
+      if (timer.cycleNum > lvl.total) timer.cycleNum = 1;
+      const isToday = currentDate === localYMD();
+      document.getElementById("datePill").textContent = isToday ? `${currentDate} (Today)` : currentDate;
+      document.getElementById("btnNextDay").disabled = isToday;
+
+      // Yesterday's Cycle I Plan banner
+      const pb = document.getElementById("planBanner");
+      const yp = isToday ? getYesterdayPlan() : null;
+      if (yp && !planDismissed && !d.cycles[0].title) {
+        document.getElementById("planBannerText").textContent = `Cycle I plan: "${yp.topic}"`;
+        pb.classList.remove("hidden");
+      } else {
+        pb.classList.add("hidden");
+      }
+
+      const activeCycles = d.cycles.slice(0, lvl.total);
+      const done = activeCycles.filter(c => c.status === "done").length;
+      document.getElementById("countPill").textContent = `${done} / ${lvl.total}`;
+
+      const leBtn = document.getElementById("btnLowEnergy");
+      leBtn.classList.toggle("btn-active", !!d.low_energy_mode);
+      leBtn.textContent = d.low_energy_mode ? "⚡ Low-Energy ON (½)" : "⚡ Low-Energy";
+
+      document.getElementById("cyclesBox").innerHTML = activeCycles.map(c => `
+        <div class="cyc ${c.status === "done" ? "done" : ""}">
+          <div class="row-between" style="margin:0">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <strong>Cycle ${ROMAN[c.cycle_num - 1] || c.cycle_num}</strong>
+              <button class="badge ${c.mode === "deep" ? "b-deep" : "b-light"}" data-mode="${c.cycle_num}">${c.mode === "deep" ? "Deep" : "Light"}</button>
+              ${c.actual_start && c.actual_end ? `<button class="stamp-btn" data-edit-stamp="${c.cycle_num}" title="Tap to edit time">${c.actual_start}–${c.actual_end}</button>` : ""}
+            </div>
+            <div class="row" style="gap:5px">
+              <button class="btn btn-sm" data-play="${c.cycle_num}">▶</button>
+              <button class="btn btn-sm ${c.status === "done" ? "btn-crimson" : ""}" data-done="${c.cycle_num}">${c.status === "done" ? "✓ Done" : "Mark"}</button>
+            </div>
+          </div>
+          <input class="input" data-title="${c.cycle_num}" value="${String(c.title || "").replace(/"/g,"&quot;")}" placeholder="Topic worked on..." />
+        </div>
+      `).join("");
+
+      document.querySelectorAll("#markGroup .chip").forEach(b => {
+        const isActive = b.dataset.m === (d.streak_mark || "");
+        b.classList.toggle("active", isActive && b.dataset.m !== "EF");
+        b.classList.toggle("active-ef", isActive && b.dataset.m === "EF");
+      });
+      document.querySelectorAll("#sleepGroup .chip").forEach(b => b.classList.toggle("active", Number(b.dataset.s) === Number(d.sleep_7h ?? 1)));
+      document.getElementById("inTomorrow").value = d.tomorrow_first || "";
+      updateSyncBadge();
+    }
+
+    function tick() {
+      const el = document.getElementById("clock");
+      const btn = document.getElementById("btnToggle");
+      const d = ensureDay(currentDate);
+      const curCyc = d.cycles[Math.max(0, timer.cycleNum - 1)];
+      document.getElementById("activeCycleTag").textContent =
+        timer.mode === "break" ? "Break (10m)" : timer.mode === "lunch" ? "🍽 Lunch (30m)" : `Cycle ${ROMAN[timer.cycleNum - 1] || timer.cycleNum} · ${curCyc.mode === "deep" ? "Deep" : "Light"}`;
+
+      if (timer.overflow) {
+        const ov = Math.min(900, Math.floor((Date.now() - timer.overflowStart) / 1000));
+        el.textContent = `+${String(Math.floor(ov/60)).padStart(2,"0")}:${String(ov%60).padStart(2,"0")}`;
+        el.className = "clock overflow";
+        btn.textContent = "Start Break (10m)";
+        return;
+      }
+      let rem = timer.remSec;
+      if (timer.running) {
+        rem = Math.max(0, Math.ceil((timer.endTime - Date.now()) / 1000));
+        if (rem === 0) {
+          chime();
+          timer.running = false;
+          if (timer.mode === "focus") {
+            const ts = nowIso();
+            const endStr = hhmm(new Date(timer.endTime));
+            curCyc.status = "done";
+            if (!curCyc.actual_start) curCyc.actual_start = minsToHHMM(parseMin(endStr) - FOCUS_MIN);
+            curCyc.actual_end = endStr;
+            curCyc.updated_at = ts;
+            d.updated_at = ts;
+            maybeAutoSetStreak(d);
+            saveDays(true); render();
+            timer.overflow = true; timer.overflowStart = Date.now();
+            saveTimer();
+            toast(`Cycle ${ROMAN[timer.cycleNum - 1] || timer.cycleNum} Done!`);
+            maybePromptOverrunSplit(d, curCyc.cycle_num, curCyc.actual_start, endStr);
+          } else {
+            timer.mode = "focus";
+            const lvl = getLevelCfg(d);
+            const nxt = d.cycles.slice(0, lvl.total).find(c => c.status !== "done");
+            if (nxt) timer.cycleNum = nxt.cycle_num;
+            timer.remSec = durSec("focus");
+            saveTimer();
+            toast("Break over — ready!");
+          }
+        }
+      }
+      el.textContent = `${String(Math.floor(rem/60)).padStart(2,"0")}:${String(rem%60).padStart(2,"0")}`;
+      el.className = `clock ${timer.running ? "running" : ""}`;
+      btn.textContent = timer.running ? "Pause" : "Start";
+      document.getElementById("mFocus").classList.toggle("active", timer.mode === "focus");
+      document.getElementById("mBreak").classList.toggle("active", timer.mode === "break");
+      document.getElementById("mLunch").classList.toggle("active", timer.mode === "lunch");
+    }
+
+    function reset(m) {
+      if (m) timer.mode = m;
+      timer.running = false; timer.overflow = false; timer.remSec = durSec(timer.mode);
+      saveTimer(); tick();
+    }
+
+    document.getElementById("btnPrevDay").onclick = () => { currentDate = shiftYMD(currentDate, -1); render(); tick(); };
+    document.getElementById("btnNextDay").onclick = () => { if (currentDate < localYMD()) { currentDate = shiftYMD(currentDate, 1); render(); tick(); } };
+    document.getElementById("btnFillPlan").onclick = () => {
+      const yp = getYesterdayPlan(); if (!yp) return;
+      const d = ensureDay(currentDate); const ts = nowIso();
+      d.cycles[0].title = yp.topic; d.cycles[0].updated_at = ts; d.updated_at = ts;
+      planDismissed = true; saveDays(true); render(); toast("Filled Cycle I!");
+    };
+    document.getElementById("btnDismissPlan").onclick = () => { planDismissed = true; render(); };
+
+    document.getElementById("btnLowEnergy").onclick = () => {
+      const d = ensureDay(currentDate);
+      d.low_energy_mode = d.low_energy_mode ? 0 : 1;
+      if (d.low_energy_mode && !d.streak_mark) d.streak_mark = "HALF";
+      d.updated_at = nowIso();
+      saveDays(true); render(); tick();
+      toast(d.low_energy_mode ? "Low-Energy ON (½ cycles)" : "Low-Energy OFF");
+    };
+
+    document.getElementById("mFocus").onclick = () => reset("focus");
+    document.getElementById("mBreak").onclick = () => reset("break");
+    document.getElementById("mLunch").onclick = () => { reset("lunch"); document.getElementById("btnToggle").click(); };
+    document.getElementById("btnReset").onclick = () => reset();
+    document.getElementById("btnToggle").onclick = () => {
+      if (timer.overflow) {
+        reset("break"); timer.running = true; timer.endTime = Date.now() + timer.remSec * 1000;
+        saveTimer(); tick(); return;
+      }
+      if (timer.running) {
+        timer.remSec = Math.max(0, Math.ceil((timer.endTime - Date.now()) / 1000));
+        timer.running = false;
+      } else {
+        const d = ensureDay(currentDate);
+        const c = d.cycles[timer.cycleNum - 1];
+        if (timer.mode === "focus" && !c.actual_start) { c.actual_start = hhmm(); c.updated_at = nowIso(); d.updated_at = nowIso(); saveDays(true); }
+        timer.endTime = Date.now() + timer.remSec * 1000;
+        timer.running = true;
+      }
+      saveTimer(); tick();
+    };
+    document.getElementById("btnMarkNow").onclick = () => {
+      const d = ensureDay(currentDate);
+      const c = d.cycles[timer.cycleNum - 1];
+      const ts = nowIso(); const endStr = hhmm();
+      c.status = "done"; if (!c.actual_start) c.actual_start = endStr; c.actual_end = endStr; c.updated_at = ts; d.updated_at = ts;
+      maybeAutoSetStreak(d);
+      saveDays(true); render();
+      const didSplit = maybePromptOverrunSplit(d, c.cycle_num, c.actual_start, endStr);
+      if (!didSplit) { reset("break"); toast("Marked Done!"); }
+    };
+
+    document.getElementById("cyclesBox").addEventListener("click", (e) => {
+      const d = ensureDay(currentDate);
+      const ts = nowIso();
+      const sb = e.target.closest("[data-edit-stamp]");
+      if (sb) {
+        const n = Number(sb.dataset.editStamp);
+        const c = d.cycles[n - 1];
+        const cur = c.actual_start && c.actual_end ? `${c.actual_start}-${c.actual_end}` : `${hhmm()}-${hhmm()}`;
+        const ans = window.prompt(`Edit Cycle ${ROMAN[n - 1] || n} time (HH:MM-HH:MM):`, cur);
+        if (ans !== null) {
+          const m = ans.trim().match(/^(\d{1,2}:\d{2})\s*[-–to]+\s*(\d{1,2}:\d{2})$/i);
+          if (!m) { toast("Use HH:MM-HH:MM (e.g. 06:02-06:52)"); return; }
+          const pad = (t) => t.split(":").map(x => x.padStart(2,"0")).join(":");
+          c.actual_start = pad(m[1]); c.actual_end = pad(m[2]); c.updated_at = ts; d.updated_at = ts;
+          saveDays(true); render(); toast("Updated time!");
+        }
+        return;
+      }
+      const mb = e.target.closest("[data-mode]");
+      if (mb) { const c = d.cycles[Number(mb.dataset.mode)-1]; c.mode = c.mode === "deep" ? "light" : "deep"; c.updated_at = ts; d.updated_at = ts; saveDays(true); render(); return; }
+      const pb = e.target.closest("[data-play]");
+      if (pb) { timer.cycleNum = Number(pb.dataset.play); reset("focus"); document.getElementById("btnToggle").click(); return; }
+      const db = e.target.closest("[data-done]");
+      if (db) {
+        const c = d.cycles[Number(db.dataset.done)-1];
+        c.status = c.status === "done" ? "pending" : "done";
+        const endStr = hhmm();
+        if (c.status === "done") { if (!c.actual_start) c.actual_start = endStr; c.actual_end = endStr; }
+        c.updated_at = ts; d.updated_at = ts;
+        if (c.status === "done") maybeAutoSetStreak(d);
+        saveDays(true); render();
+        if (c.status === "done") maybePromptOverrunSplit(d, c.cycle_num, c.actual_start, endStr);
+      }
+    });
+    document.getElementById("cyclesBox").addEventListener("change", (e) => {
+      if (e.target.matches("[data-title]")) {
+        const d = ensureDay(currentDate); const ts = nowIso();
+        const c = d.cycles[Number(e.target.dataset.title)-1];
+        c.title = e.target.value.trim(); c.updated_at = ts; d.updated_at = ts;
+        saveDays(true);
+      }
+    });
+
+    document.getElementById("markGroup").onclick = (e) => {
+      const b = e.target.closest("[data-m]"); if (!b) return;
+      const d = ensureDay(currentDate);
+      d.streak_mark = b.dataset.m; d.updated_at = nowIso(); saveDays(true); render();
+    };
+    document.getElementById("sleepGroup").onclick = (e) => {
+      const b = e.target.closest("[data-s]"); if (!b) return;
+      const d = ensureDay(currentDate);
+      d.sleep_7h = Number(b.dataset.s); d.updated_at = nowIso(); saveDays(true); render();
+    };
+    document.getElementById("inTomorrow").onchange = (e) => {
+      const d = ensureDay(currentDate);
+      d.tomorrow_first = e.target.value.trim(); d.updated_at = nowIso(); saveDays(true);
+    };
+
+    document.getElementById("inDriveUrl").value = cfg.url || "";
+    document.getElementById("inDrivePin").value = cfg.pin || "";
+    document.getElementById("btnSaveSyncCfg").onclick = () => {
+      cfg.url = document.getElementById("inDriveUrl").value.trim();
+      cfg.pin = document.getElementById("inDrivePin").value.trim();
+      saveCfg();
+      document.getElementById("syncSettingsDrawer").open = false;
+      syncWithDrive(true);
+    };
+    document.getElementById("btnSyncNow").onclick = () => syncWithDrive(true);
+    document.getElementById("btnCopySync").onclick = async () => {
+      const active = Object.values(days).filter(isDayActive);
+      if (!active.length) { toast("Nothing logged yet."); return; }
+      const txt = JSON.stringify({ days: active });
+      try { await navigator.clipboard.writeText(txt); toast("Sync JSON copied!"); }
+      catch {
+        const ta = document.createElement("textarea"); ta.value = txt;
+        document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+        toast("Sync JSON copied!");
+      }
+    };
+
+    window.addEventListener("online", () => { updateSyncBadge(); syncWithDrive(false); });
+    window.addEventListener("offline", () => updateSyncBadge());
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        syncWakeLock(timer.running);
+        syncWithDrive(false);
+      }
+    });
+
+    render();
+    tick();
+    syncWakeLock(timer.running);
+    setInterval(tick, 500);
+    syncWithDrive(false);
+  })();
+  </script>
+</body>
+</html>

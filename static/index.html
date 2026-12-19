@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gravity Study OS — v3.3</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0d0d10" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Lean 3-Tab Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div>
+          <div class="brand-title">GRAVITY</div>
+          <div class="brand-sub">Study OS · v3.3</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="navList">
+        <button class="nav-item active" data-tab="today"><span class="nav-label">Today</span></button>
+        <button class="nav-item" data-tab="gravity">
+          <span class="nav-label">Gravity</span>
+          <span class="nav-badge hidden" id="badgeGravity">0</span>
+        </button>
+        <button class="nav-item" data-tab="pulse"><span class="nav-label">Pulse &amp; Streak</span></button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="sync-pill" id="btnSidebarDriveSync" title="Google Drive Auto-Sync (click to sync now)">
+          <span class="status-dot" id="driveDot"></span>
+          <span id="driveSidebarText">☁ Setup Sync</span>
+        </button>
+        <button class="sync-pill" id="btnSyncGravity" title="Refresh Gravity v3.6 files (read-only)">
+          <span class="status-dot" id="gravityDot"></span>
+          <span id="gravitySyncText">Syncing...</span>
+        </button>
+        <button class="level-pill" id="btnOpenSettings" title="Level, Phone Sync &amp; Settings">
+          <span class="level-pill-label">Settings</span>
+          <span class="level-pill-val" id="sidebarLevelLabel">Starter 6</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrap">
+      <!-- Server-Synced Pinned Live Timer Bar -->
+      <header class="timer-bar">
+        <div class="timer-left">
+          <span class="timer-cycle-tag" id="timerCycleLabel">Cycle I · Deep Work</span>
+          <div class="timer-mode-group">
+            <button class="chip-btn active" id="btnModeFocus">Focus</button>
+            <button class="chip-btn" id="btnModeBreak">Break</button>
+            <button class="chip-btn" id="btnModeLunch">🍽 Lunch</button>
+          </div>
+        </div>
+        <div class="timer-center">
+          <span class="timer-clock" id="timerDisplay">50:00</span>
+        </div>
+        <div class="timer-actions">
+          <button class="btn btn-crimson" id="btnTimerToggle">Start</button>
+          <button class="btn btn-ghost" id="btnTimerReset">Reset</button>
+          <button class="btn btn-ghost" id="btnTimerDone" title="Mark active cycle done">✓ Done</button>
+          <button class="btn btn-outline-crimson" id="btnQuickMiss" title="Flag mistake for Cycle V redo">→ Cycle V</button>
+        </div>
+      </header>
+
+      <!-- Inline Quick Miss Bar -->
+      <div class="quick-miss-bar hidden" id="quickMissBar">
+        <input type="text" id="quickMissInput" class="input" placeholder="Flag a trap or mistake for Cycle V Mistake Redo Queue..." />
+        <button class="btn btn-crimson" id="btnSaveQuickMiss">Flag</button>
+        <button class="btn btn-ghost" id="btnCancelQuickMiss">Cancel</button>
+      </div>
+
+      <main class="content">
+        <!-- TAB 1: TODAY (UNIFIED DAILY COCKPIT) -->
+        <section class="tab-panel active" id="tab-today">
+          <div class="resume-banner hidden" id="resumeCleanBanner">
+            <div class="row-main">
+              <strong>Welcome back — fresh start</strong>
+              <span class="muted small" id="resumeCleanText"></span>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-crimson btn-sm" id="btnMarkGapRest">Mark Gap as Rest (R)</button>
+              <button class="btn btn-ghost btn-sm" id="btnDismissResume">Dismiss</button>
+            </div>
+          </div>
+
+          <div class="resume-banner hidden" id="yesterdayPlanBanner">
+            <div class="row-main">
+              <strong>Cycle I Plan</strong>
+              <span class="muted small" id="yesterdayPlanText"></span>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-crimson btn-sm" id="btnFillYesterdayPlan">+ Fill Cycle I</button>
+              <button class="btn btn-ghost btn-sm" id="btnDismissYesterdayPlan">✕</button>
+            </div>
+          </div>
+
+          <div class="alert-banner alert-warn hidden" id="zeroDeepBanner"></div>
+
+          <div class="page-head">
+            <div>
+              <h1 id="todayHeading">Today</h1>
+              <p class="muted" id="todaySubheading">Starter 6 · Click any Deep/Light badge to toggle</p>
+            </div>
+            <div class="head-actions">
+              <span class="pill" id="deepLightPill">Deep: 0 · Light: 0</span>
+              <button class="btn btn-ghost hidden" id="btnSprint25">25/5 Sprint</button>
+              <button class="btn btn-ghost" id="btnLowEnergy">⚡ Low-Energy</button>
+            </div>
+          </div>
+
+          <!-- 1h-12h Strip -->
+          <div class="hour-strip" id="hourStrip"></div>
+
+          <!-- Quiet Bedtime Guardrail Line -->
+          <div class="guardrail-line" id="guardrailInfo"></div>
+
+          <!-- Clean Cycle List (No Predictive Future Timestamps!) -->
+          <div class="cycle-list" id="cycleList"></div>
+
+          <!-- Compact Gravity Today Feed -->
+          <div class="card" style="margin-top:18px">
+            <div class="card-head">
+              <h2>Gravity Session Log (Today)</h2>
+              <span class="pill pill-muted">Read-only · log.md</span>
+            </div>
+            <div id="todayLogFeed" class="feed-list"></div>
+          </div>
+
+          <!-- Minimal 3-Field Nightly Close (Same Screen!) -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Nightly Close</h2>
+                <p class="muted small">Only 3 fields required to close your day cleanly.</p>
+              </div>
+              <span class="save-indicator" id="nightlySaveState">Saved</span>
+            </div>
+
+            <div class="nightly-core">
+              <div class="field">
+                <label>1. Cycles Hit (Streak Mark)</label>
+                <div class="seg-group" id="streakMarkGroup">
+                  <button class="seg-btn" data-mark="X">X · Hit</button>
+                  <button class="seg-btn" data-mark="HALF">½ · Comeback</button>
+                  <button class="seg-btn" data-mark="R">R · Rest</button>
+                  <button class="seg-btn" data-mark="EF">EF · External</button>
+                  <button class="seg-btn" data-mark="O">O · Miss</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>2. Slept 7+ Hours?</label>
+                <div class="seg-group" id="sleepToggleGroup">
+                  <button class="seg-btn" data-sleep="1">Yes (7+h)</button>
+                  <button class="seg-btn" data-sleep="0">No (&lt;7h)</button>
+                </div>
+              </div>
+
+              <div class="field field-wide">
+                <label for="inputTomorrowFirst">3. Tomorrow's Cycle I Topic</label>
+                <input type="text" id="inputTomorrowFirst" class="input" placeholder="e.g., /test java-core #01 or DSA Sliding Window" />
+              </div>
+            </div>
+
+            <details class="optional-drawer" id="optionalDrawer">
+              <summary>Optional Reflection &amp; Health Drawer (Feelings Journal, Health Checks, Day Score)</summary>
+              <div class="drawer-body">
+                <div class="check-row">
+                  <label class="check-pill"><input type="checkbox" id="chkExercise" /> 15m Exercise</label>
+                  <label class="check-pill"><input type="checkbox" id="chkPeople" /> 30+m People</label>
+                  <label class="check-pill"><input type="checkbox" id="chkBreaks" /> Real Breaks</label>
+                  <label class="check-pill"><input type="checkbox" id="chkFood" /> Real Food</label>
+                  <label class="check-pill"><input type="checkbox" id="chkJournal" /> 10m Journal</label>
+                </div>
+                <div class="grid-3">
+                  <div class="field"><label for="inputFeel">What I feel</label><textarea id="inputFeel" class="textarea" rows="2"></textarea></div>
+                  <div class="field"><label for="inputMeans">What I think it means</label><textarea id="inputMeans" class="textarea" rows="2"></textarea></div>
+                  <div class="field"><label for="inputWhy">Why</label><textarea id="inputWhy" class="textarea" rows="2"></textarea></div>
+                </div>
+                <div class="grid-3">
+                  <div class="field"><label for="inputDayScore">Day Score (1–10)</label><input type="number" id="inputDayScore" class="input" min="1" max="10" /></div>
+                  <div class="field"><label for="inputScoreWhy">Score Why?</label><input type="text" id="inputScoreWhy" class="input" /></div>
+                  <div class="field">
+                    <label for="selectReward">Reward Tier</label>
+                    <select id="selectReward" class="input">
+                      <option value="">Select tier...</option>
+                      <option value="Great">Great</option>
+                      <option value="Good">Good</option>
+                      <option value="Decent">Decent</option>
+                      <option value="Kind of bad">Kind of bad</option>
+                      <option value="Bad">Bad</option>
+                      <option value="No study">No study</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field"><label for="inputPopups">Pop-ups / Distractions Parked</label><input type="text" id="inputPopups" class="input" /></div>
+              </div>
+            </details>
+
+            <div class="card-foot">
+              <button class="btn btn-crimson" id="btnSaveNightly">Save Nightly Close</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: GRAVITY (UNIFIED READ-ONLY MIRROR) -->
+        <section class="tab-panel" id="tab-gravity">
+          <div class="page-head">
+            <div>
+              <h1>Gravity Mirror</h1>
+              <p class="muted">Strictly read-only bridge to your local Gravity workspace (v3.6)</p>
+            </div>
+            <div class="head-actions">
+              <label class="check-pill"><input type="checkbox" id="chkShowBackend" /> Backend (Phase 2)</label>
+            </div>
+          </div>
+
+          <div class="alert-banner hidden" id="wipAlertBanner"></div>
+          <div class="alert-banner alert-warn hidden" id="gravityOfflineBanner"></div>
+
+          <div class="filter-pills" id="gravitySubTabs" style="margin-bottom:14px">
+            <button class="chip-btn active" data-gtab="shelf1">Shelf 1 Due (<span id="cntS1Due">0</span>)</button>
+            <button class="chip-btn" data-gtab="shelf2">Roadmap (<span id="cntS2Total">0</span>)</button>
+            <button class="chip-btn" data-gtab="cycle5">Cycle V Redo (<span id="cntMisses">0</span>)</button>
+            <button class="chip-btn" data-gtab="dsa">DSA Vault</button>
+            <button class="chip-btn" data-gtab="lld">LLD &amp; Jobs</button>
+          </div>
+
+          <!-- Sub: Shelf 1 -->
+          <div class="g-view active" id="gtab-shelf1">
+            <div class="card">
+              <div class="card-head">
+                <h2>Shelf 1 · Active Revision Queue</h2>
+                <div class="filter-pills" id="shelf1Filters">
+                  <button class="chip-btn active" data-s1="due">Due Now</button>
+                  <button class="chip-btn" data-s1="upcoming">Upcoming (<span id="cntS1Up">0</span>)</button>
+                  <button class="chip-btn" data-s1="rebuild">Rebuild (<span id="cntS1Reb">0</span>)</button>
+                  <button class="chip-btn" data-s1="hard">Hard (<span id="cntS1Hard">0</span>)</button>
+                </div>
+              </div>
+              <div id="shelf1Body"></div>
+            </div>
+          </div>
+
+          <!-- Sub: Shelf 2 -->
+          <div class="g-view" id="gtab-shelf2">
+            <div class="card">
+              <div class="card-head">
+                <h2>Shelf 2 · Syllabus Roadmap</h2>
+                <div class="filter-pills" id="shelf2TrackFilters"></div>
+              </div>
+              <div id="shelf2Body"></div>
+            </div>
+          </div>
+
+          <!-- Sub: Cycle V Redo -->
+          <div class="g-view" id="gtab-cycle5">
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-head"><h2>Flagged Session Misses</h2><span class="pill">Manual → Cycle V</span></div>
+                <div class="inline-form">
+                  <input type="text" id="inputManualMiss" class="input" placeholder="Add trap/mistake to redo in Cycle V..." />
+                  <button class="btn btn-crimson" id="btnAddManualMiss">Add</button>
+                </div>
+                <div id="manualMissList" class="item-list"></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><h2>Learning Records (Traps)</h2><span class="pill pill-muted">Read-only</span></div>
+                <div id="lrTrapList" class="item-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub: DSA Vault -->
+          <div class="g-view" id="gtab-dsa">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>DSA Vault &amp; Streaks</h2>
+                  <p class="muted small" id="dsaStatsText"></p>
+                </div>
+                <div class="head-actions">
+                  <input type="text" id="dsaSearch" class="input input-compact" placeholder="Search LC, problem, pattern..." />
+                  <label class="check-pill"><input type="checkbox" id="chkDsaAll" /> Show all</label>
+                </div>
+              </div>
+              <div id="dsaList" class="table-wrap"></div>
+            </div>
+          </div>
+
+          <!-- Sub: LLD & Jobs -->
+          <div class="g-view" id="gtab-lld">
+            <div class="card">
+              <div class="card-head">
+                <h2>LLD Vault</h2>
+                <button class="btn btn-ghost btn-sm" id="btnCopyMockLld">Copy /mock lld</button>
+              </div>
+              <div id="lldList" class="table-wrap"></div>
+            </div>
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-head"><h2>Job Agent · Approved Queue</h2><span class="pill" id="jobQueueCountPill">0</span></div>
+                <div id="jobQueueList" class="item-list"></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><h2>Recent Applications</h2><span class="pill pill-muted" id="jobAppsTotalPill">0</span></div>
+                <div id="jobAppsList" class="item-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: PULSE & STREAK -->
+        <section class="tab-panel" id="tab-pulse">
+          <div class="page-head">
+            <div>
+              <h1>Pulse &amp; Streak</h1>
+              <p class="muted">Never Miss Twice · Tally urges instead of fighting willpower</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>7-Day Pulse</h2>
+                <span class="muted small" id="pulseWindowPill">Last 7 days</span>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnCopyDigest">📋 Copy Weekly Digest</button>
+            </div>
+            <div class="kpi-grid" id="pulseKpis"></div>
+            <div class="balance-row" id="pulseBalance"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h2>Urge Tally (Today)</h2>
+                <span class="pill" id="urgeTodayCount">0 urges</span>
+              </div>
+              <div class="urge-buttons" id="urgeButtons">
+                <button class="btn btn-ghost" data-urge="Phone / Reels">+ Phone / Reels</button>
+                <button class="btn btn-ghost" data-urge="YouTube">+ YouTube</button>
+                <button class="btn btn-ghost" data-urge="Procrastination">+ Procrastination</button>
+                <button class="btn btn-ghost" data-urge="Fatigue">+ Fatigue</button>
+                <button class="btn btn-ghost" data-urge="Other">+ Other</button>
+              </div>
+              <div class="inline-form">
+                <input type="text" id="inputUrgeNote" class="input" placeholder="Optional note before clicking a trigger..." />
+              </div>
+              <div id="urgeTodayList" class="item-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>30-Day Streak Sheet</h2>
+                <span class="pill pill-muted">Click any day to edit · X / ½ / R / EF / O</span>
+              </div>
+              <div class="inline-form">
+                <input type="text" id="inputMyWhy" class="input" placeholder="My Why (e.g., SDE-1 Java Backend 6-14 LPA)" />
+                <button class="btn btn-ghost" id="btnSaveMyWhy">Save</button>
+              </div>
+              <div class="streak-grid" id="streakGrid"></div>
+              <div class="streak-editor hidden" id="streakEditBar">
+                <span class="streak-edit-label" id="streakEditDate">Edit</span>
+                <div class="seg-group" id="streakEditMarks">
+                  <button class="seg-btn btn-sm" data-emark="X">X</button>
+                  <button class="seg-btn btn-sm" data-emark="HALF">½</button>
+                  <button class="seg-btn btn-sm" data-emark="R">R</button>
+                  <button class="seg-btn btn-sm" data-emark="EF">EF</button>
+                  <button class="seg-btn btn-sm" data-emark="O">O</button>
+                  <button class="seg-btn btn-sm" data-emark="">Clear</button>
+                </div>
+                <label class="streak-cyc-wrap">Cycles <input type="number" id="streakEditCycles" class="input streak-cyc-in" min="0" max="12" value="0" /></label>
+                <div class="row-actions">
+                  <button class="btn btn-crimson btn-sm" id="btnSaveStreakEdit">Save</button>
+                  <button class="btn btn-ghost btn-sm" id="btnCancelStreakEdit">✕</button>
+                </div>
+                <div class="streak-day-cycles" id="streakDayCycles"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Settings, Phone URL & Mobile Sync Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal">
+      <div class="card-head">
+        <h2>Settings &amp; Phone Sync</h2>
+        <button class="btn btn-ghost" id="btnCloseSettings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label>Study Level (switch anytime)</label>
+          <div class="level-grid" id="levelChoiceGrid">
+            <button class="level-opt" data-lvl="part_time_4"><strong>Part-Time 4</strong><span>3 Deep · 1 Light</span></button>
+            <button class="level-opt" data-lvl="starter_6"><strong>Starter 6</strong><span>5 Deep · 1 Light</span></button>
+            <button class="level-opt" data-lvl="builder_9"><strong>Builder 9</strong><span>5 Deep · 4 Light</span></button>
+            <button class="level-opt" data-lvl="full_12"><strong>Full 12</strong><span>5 Deep · 7 Light</span></button>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label for="setCycleMin">Focus Minutes</label>
+            <select id="setCycleMin" class="input">
+              <option value="50">50 min (50/10)</option>
+              <option value="60">60 min (60/10)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="setLunchMin">Lunch Duration</label>
+            <select id="setLunchMin" class="input">
+              <option value="20">20 min</option>
+              <option value="30">30 min</option>
+              <option value="40">40 min</option>
+              <option value="45">45 min</option>
+              <option value="60">60 min</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="setBedtime">Bedtime Anchor</label>
+            <input type="time" id="setBedtime" class="input" value="23:00" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="setGravityPath">Gravity Root Folder (read-only)</label>
+          <input type="text" id="setGravityPath" class="input" placeholder="~/Gravity" />
+        </div>
+        <div class="field">
+          <label>☁ Google Drive Auto-Sync (PC ↔ Phone over 5G/Wi-Fi)</label>
+          <input type="text" id="setDriveSyncUrl" class="input" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:6px" />
+          <div class="inline-form" style="margin-bottom:4px">
+            <input type="password" id="setDriveSyncPin" class="input" placeholder="Your secret Sync PIN" />
+            <button class="btn btn-outline-crimson btn-sm" id="btnDriveSyncNow">🔄 Sync Now</button>
+          </div>
+          <div class="muted small" id="driveSyncStatusText">Not configured yet.</div>
+        </div>
+        <div class="field">
+          <label>📱 Phone URL (same home router Wi-Fi)</label>
+          <div class="inline-form" style="margin-bottom:0">
+            <input type="text" id="phoneUrlDisplay" class="input" readonly />
+            <button class="btn btn-ghost" id="btnCopyPhoneUrl">Copy</button>
+          </div>
+        </div>
+        <details class="optional-drawer" style="margin-top:2px">
+          <summary>📥 Import Mobile Sync Code (from StudyOS-Mobile.html)</summary>
+          <div class="drawer-body">
+            <textarea id="inputMobileSync" class="textarea" rows="3" placeholder="Paste Sync Code JSON copied from StudyOS-Mobile.html..."></textarea>
+            <button class="btn btn-outline-crimson btn-sm" id="btnImportMobileSync" style="align-self:flex-start">Import Mobile Log</button>
+          </div>
+        </details>
+      </div>
+      <div class="card-foot modal-foot-split">
+        <button class="btn btn-outline-crimson" id="btnStopServer">Stop Server</button>
+        <div class="row-actions">
+          <button class="btn btn-ghost" id="btnCancelSettings">Cancel</button>
+          <button class="btn btn-crimson" id="btnSaveSettings">Save Changes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

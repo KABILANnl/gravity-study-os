@@ -1,0 +1,28 @@
+# Local database & backups (NEVER commit personal logs or sync credentials)
+study_os.db
+study_os.db-*
+*.db
+*.sqlite
+*.sqlite3
+backups/
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+
+# Logs, archives, and one-off setup/patch scripts
+*.log
+*.zip
+StudyOS-Mobile.html
+Update-StudyOS-*.ps1
+Setup-StudyOS-Git.ps1
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

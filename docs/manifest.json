@@ -1,0 +1,16 @@
+{
+  "name": "Gravity Study OS",
+  "short_name": "Study OS",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d0d10",
+  "theme_color": "#0d0d10",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%230d0d10'/%3E%3Ccircle cx='96' cy='96' r='54' fill='none' stroke='%23e0314b' stroke-width='18'/%3E%3Ccircle cx='96' cy='96' r='16' fill='%23f2f2f5'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
