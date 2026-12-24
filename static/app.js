@@ -4,7 +4,29 @@
 
   const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
   const MAX_OVERFLOW_SEC = 15 * 60;
+  const CARRY_KEY = "study_os_carry_rem_v34";
   const bc = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("gravity_study_os_v3") : null;
+
+  function saveCarryRem(cycleNum, remSec) {
+    try {
+      const carryDate = state.dayLog.date || state.date;
+      localStorage.setItem(CARRY_KEY, JSON.stringify({ date: carryDate, cycle_num: cycleNum, rem_sec: remSec }));
+    } catch { /* ignore */ }
+  }
+
+  function consumeCarryRem(cycleNum) {
+    try {
+      const raw = localStorage.getItem(CARRY_KEY);
+      if (!raw) return 0;
+      const obj = JSON.parse(raw);
+      const today = state.dayLog.date || state.date;
+      if (obj && obj.date === today && Number(obj.cycle_num) === Number(cycleNum) && Number(obj.rem_sec) > 0) {
+        localStorage.removeItem(CARRY_KEY);
+        return Number(obj.rem_sec);
+      }
+    } catch { /* ignore */ }
+    return 0;
+  }
 
   const state = {
     date: localDateStr(),
@@ -306,6 +328,8 @@
         showToast(`Cycle ${ROMAN[finishedNum - 1]} Done — click Start Break when ready.`);
       } else {
         const nextNum = getNextPendingCycleNum();
+        const carried = consumeCarryRem(nextNum);
+        const nextRem = carried > 0 ? carried : getTimerDurationSec("focus");
         await pushTimer({
           mode: "focus",
           cycle_num: nextNum,
@@ -314,10 +338,10 @@
           overflow_start_ms: 0,
           pause_started_ms: 0,
           end_time_ms: 0,
-          remaining_sec: getTimerDurationSec("focus"),
+          remaining_sec: nextRem,
         });
         notifyDesktop("Break Over!", `Cycle ${ROMAN[nextNum - 1]} ready.`);
-        showToast(`Break over — Cycle ${ROMAN[nextNum - 1]} ready!`);
+        showToast(carried > 0 ? `Break over — Cycle ${ROMAN[nextNum - 1]} loaded (${Math.round(carried / 60)}:00 left)!` : `Break over — Cycle ${ROMAN[nextNum - 1]} ready!`);
       }
     } finally {
       state.completingLock = false;
@@ -397,7 +421,7 @@
           const remForNext = Math.max(0, focusM - overflowMin);
           const actionText = overflowMin >= focusM
             ? `mark Cycle ${rNxt} Done (${overflowMin}m rolled over)`
-            : `roll +${overflowMin}m into Cycle ${rNxt} (${remForNext}m left on timer)`;
+            : `roll +${overflowMin}m into Cycle ${rNxt} (${remForNext}m left after Break)`;
           if (window.confirm(`Cycle ${rCur} overflowed +${overflowMin}m past 00:00.\n\nOK: ${actionText}\nCancel: discard overflow and start ${getEffectiveBreakMin()}m Break`)) {
             const carryTitle = (nextRec && nextRec.title) ? nextRec.title : (curRec ? curRec.title : "");
             const endStr = nowHHMM();
@@ -408,18 +432,8 @@
               showToast(`Rolled +${overflowMin}m — Cycle ${rNxt} marked Done!`);
             } else {
               await saveCycle(nextNum, { title: carryTitle, actual_start: capStart, paused_min: 0 });
-              await pushTimer({
-                mode: "focus",
-                cycle_num: nextNum,
-                running: false,
-                overflow: false,
-                overflow_start_ms: 0,
-                pause_started_ms: 0,
-                end_time_ms: 0,
-                remaining_sec: remForNext * 60,
-              });
-              showToast(`Rolled +${overflowMin}m into Cycle ${rNxt} (${remForNext}:00 left)`);
-              return;
+              saveCarryRem(nextNum, remForNext * 60);
+              showToast(`Rolled +${overflowMin}m into Cycle ${rNxt} (${remForNext}:00 left after Break)`);
             }
           }
         }
@@ -474,6 +488,8 @@
   async function resetTimer(newMode, customCycleNum) {
     const mode = newMode || state.timer.mode;
     const cNum = customCycleNum != null ? customCycleNum : state.timer.cycle_num;
+    const carried = mode === "focus" ? consumeCarryRem(cNum) : 0;
+    const remSec = carried > 0 ? carried : getTimerDurationSec(mode);
     await pushTimer({
       mode,
       cycle_num: cNum,
@@ -482,7 +498,7 @@
       overflow_start_ms: 0,
       pause_started_ms: 0,
       end_time_ms: 0,
-      remaining_sec: getTimerDurationSec(mode),
+      remaining_sec: remSec,
     });
   }
 
@@ -493,15 +509,6 @@
     document.getElementById("sidebarLevelLabel").textContent = lvl.lowEnergy ? `${lvl.label} (½)` : lvl.label;
 
     const g = state.gravity;
-    const dot = document.getElementById("gravityDot");
-    const syncText = document.getElementById("gravitySyncText");
-    if (g && g.connected) {
-      dot.classList.add("online");
-      syncText.textContent = `↻ ${g.synced_at}`;
-    } else {
-      dot.classList.remove("online");
-      syncText.textContent = "Standalone";
-    }
 
     const totalAlert = (g ? g.core.shelf1_due.length + g.dsa.ide_required_count : 0) + state.misses.filter((m) => !m.resolved).length;
     const bg = document.getElementById("badgeGravity");
@@ -1042,26 +1049,6 @@
       }
     });
 
-    // Quick Miss
-    document.getElementById("btnQuickMiss").addEventListener("click", () => {
-      const bar = document.getElementById("quickMissBar");
-      bar.classList.toggle("hidden");
-      if (!bar.classList.contains("hidden")) document.getElementById("quickMissInput").focus();
-    });
-    document.getElementById("btnCancelQuickMiss").addEventListener("click", () => document.getElementById("quickMissBar").classList.add("hidden"));
-    document.getElementById("btnSaveQuickMiss").addEventListener("click", async () => {
-      const inp = document.getElementById("quickMissInput");
-      const text = inp.value.trim();
-      if (!text) return;
-      const res = await apiPost("/api/misses", { action: "add", text, source: `Cycle ${ROMAN[state.timer.cycle_num - 1]}` });
-      state.misses = res.misses;
-      inp.value = "";
-      document.getElementById("quickMissBar").classList.add("hidden");
-      renderSidebar();
-      renderGravityMirror();
-      showToast("Flagged for Cycle V");
-    });
-
     // Low-Energy & 25/5 Sprint
     document.getElementById("btnLowEnergy").addEventListener("click", async () => {
       const nextVal = state.dayLog.low_energy_mode ? 0 : 1;
@@ -1405,7 +1392,6 @@
       showToast("Server stopped. Run Start-StudyOS.bat to restart.");
     });
 
-    document.getElementById("btnSyncGravity").addEventListener("click", () => refreshGravity(false));
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") { refreshGravity(true); pullTimer(); maybeAutoDriveSync(); }
     });

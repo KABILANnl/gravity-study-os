@@ -284,7 +284,7 @@
     }
 
     // Persistent Phone Timer (with Midnight Reset Guard)
-    const defaultTimer = () => ({ date: localYMD(), mode: "focus", cycleNum: 1, running: false, overflow: false, overflowStart: 0, pause_started_ms: 0, endTime: 0, remSec: FOCUS_MIN * 60 });
+    const defaultTimer = () => ({ date: localYMD(), mode: "focus", cycleNum: 1, running: false, overflow: false, overflowStart: 0, pause_started_ms: 0, carryRemSec: 0, carryCycleNum: 0, endTime: 0, remSec: FOCUS_MIN * 60 });
     let timer = defaultTimer();
     try {
       const savedT = JSON.parse(localStorage.getItem(TIMER_KEY) || "null");
@@ -563,7 +563,7 @@
         timer.mode === "break" ? "Break (10m)" : `Cycle ${ROMAN[timer.cycleNum - 1] || timer.cycleNum} · ${curCyc.mode === "deep" ? "Deep" : "Light"}${pausedStatus}`;
 
       if (timer.overflow) {
-        const ov = Math.min(900, Math.floor((Date.now() - timer.overflowStart) / 1000));
+        const ov = Math.max(0, Math.floor((Date.now() - timer.overflowStart) / 1000));
         el.textContent = `+${String(Math.floor(ov/60)).padStart(2,"0")}:${String(ov%60).padStart(2,"0")}`;
         el.className = "clock overflow";
         btn.textContent = "Start Break (10m)";
@@ -588,15 +588,15 @@
             timer.overflow = true; timer.overflowStart = Date.now();
             saveTimer();
             toast(`Cycle ${ROMAN[timer.cycleNum - 1] || timer.cycleNum} Done!`);
-            maybePromptOverrunSplit(d, curCyc.cycle_num, curCyc.actual_start, endStr);
           } else {
             timer.mode = "focus";
             const lvl = getLevelCfg(d);
             const nxt = d.cycles.slice(0, lvl.total).find(c => c.status !== "done");
             if (nxt) timer.cycleNum = nxt.cycle_num;
-            timer.remSec = durSec("focus");
+            const carried = consumeCarry(timer.cycleNum);
+            timer.remSec = carried > 0 ? carried : durSec("focus");
             saveTimer();
-            toast("Break over — ready!");
+            toast(carried > 0 ? `Break over — Cycle ${ROMAN[timer.cycleNum - 1] || timer.cycleNum} (${Math.round(carried / 60)}:00 left)!` : "Break over — ready!");
           }
         }
       }
@@ -607,9 +607,72 @@
       document.getElementById("mBreak").classList.toggle("active", timer.mode === "break");
     }
 
+    function consumeCarry(cycleNum) {
+      if (Number(timer.carryCycleNum) === Number(cycleNum) && Number(timer.carryRemSec) > 0) {
+        const val = Number(timer.carryRemSec);
+        timer.carryRemSec = 0;
+        timer.carryCycleNum = 0;
+        return val;
+      }
+      return 0;
+    }
+
+    function handleOverflowToBreak() {
+      if (timer.overflowStart > 0) {
+        const overflowMin = Math.round((Date.now() - timer.overflowStart) / 60000);
+        const d = ensureDay(currentDate);
+        const lvl = getLevelCfg(d);
+        const nextNum = timer.cycleNum + 1;
+        const nextC = d.cycles[nextNum - 1];
+        const curC = d.cycles[timer.cycleNum - 1];
+        if (10 <= overflowMin && overflowMin <= 100 && nextNum <= lvl.total && nextC && nextC.status !== "done") {
+          const rCur = ROMAN[timer.cycleNum - 1] || timer.cycleNum;
+          const rNxt = ROMAN[nextNum - 1] || nextNum;
+          const remNext = Math.max(0, FOCUS_MIN - overflowMin);
+          const actionText = overflowMin >= FOCUS_MIN
+            ? `mark Cycle ${rNxt} Done (${overflowMin}m rolled over)`
+            : `roll +${overflowMin}m into Cycle ${rNxt} (${remNext}m left after Break)`;
+          if (window.confirm(`Cycle ${rCur} overflowed +${overflowMin}m past 00:00.\n\nOK: ${actionText}\nCancel: discard overflow and start 10m Break`)) {
+            const ts = nowIso();
+            const endStr = hhmm();
+            const capEnd = (curC && curC.actual_end) ? curC.actual_end : minsToHHMM(parseMin(endStr) - overflowMin);
+            if (!nextC.title && curC && curC.title) nextC.title = curC.title;
+            nextC.actual_start = capEnd;
+            nextC.paused_min = 0;
+            if (overflowMin >= FOCUS_MIN) {
+              nextC.status = "done"; nextC.actual_end = endStr; nextC.updated_at = ts; d.updated_at = ts;
+              maybeAutoSetStreak(d); saveDays(true); render();
+              toast(`Rolled +${overflowMin}m — Cycle ${rNxt} marked Done!`);
+            } else {
+              nextC.updated_at = ts; d.updated_at = ts;
+              saveDays(true); render();
+              timer.carryRemSec = remNext * 60;
+              timer.carryCycleNum = nextNum;
+              toast(`Rolled +${overflowMin}m into Cycle ${rNxt} (${remNext}:00 left after Break)`);
+            }
+          }
+        }
+      }
+      timer.mode = "break";
+      timer.overflow = false;
+      timer.overflowStart = 0;
+      timer.pause_started_ms = 0;
+      timer.remSec = durSec("break");
+      timer.running = true;
+      timer.endTime = Date.now() + timer.remSec * 1000;
+      saveTimer();
+      tick();
+    }
+
     function reset(m) {
       if (m) timer.mode = m;
-      timer.running = false; timer.overflow = false; timer.overflowStart = 0; timer.pause_started_ms = 0; timer.remSec = durSec(timer.mode);
+      timer.running = false; timer.overflow = false; timer.overflowStart = 0; timer.pause_started_ms = 0;
+      if (timer.mode === "focus") {
+        const carried = consumeCarry(timer.cycleNum);
+        timer.remSec = carried > 0 ? carried : durSec("focus");
+      } else {
+        timer.remSec = durSec(timer.mode);
+      }
       saveTimer(); tick();
     }
 
@@ -633,13 +696,13 @@
     };
 
     document.getElementById("mFocus").onclick = () => reset("focus");
-    document.getElementById("mBreak").onclick = () => reset("break");
+    document.getElementById("mBreak").onclick = () => {
+      if (timer.overflow) { handleOverflowToBreak(); return; }
+      reset("break");
+    };
     document.getElementById("btnReset").onclick = () => reset();
     document.getElementById("btnToggle").onclick = () => {
-      if (timer.overflow) {
-        reset("break"); timer.running = true; timer.endTime = Date.now() + timer.remSec * 1000;
-        saveTimer(); tick(); return;
-      }
+      if (timer.overflow) { handleOverflowToBreak(); return; }
       if (timer.running) {
         timer.remSec = Math.max(0, Math.ceil((timer.endTime - Date.now()) / 1000));
         timer.running = false;
