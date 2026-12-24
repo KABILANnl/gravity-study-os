@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>Gravity Study OS — Mobile v3.3</title>
+  <title>Gravity Study OS — Mobile v3.4</title>
   <meta name="theme-color" content="#0d0d10" />
   <link rel="manifest" href="./manifest.json" />
   <style>
@@ -53,6 +53,8 @@
     .b-deep { background: var(--crimson-soft); color: #ff7a8e; }
     .b-light { background: #22222c; color: var(--text-2); }
     .stamp-btn { background: transparent; border: none; border-bottom: 1px dashed rgba(160,160,176,0.4); color: var(--text-2); font-family: ui-monospace, monospace; font-size: 11.5px; padding: 0 2px; cursor: pointer; }
+    .pause-tag { font-family: ui-monospace, monospace; font-size: 11px; color: var(--amber); white-space: nowrap; }
+    #btnSyncNow { min-height: 44px; padding: 10px 18px; font-size: 14px; font-weight: 600; }
     h2 { margin: 0 0 8px; font-size: 15px; }
     .muted { color: var(--text-2); font-size: 12px; }
     details summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text-2); user-select: none; }
@@ -62,7 +64,7 @@
 <body>
   <div class="wrap">
     <div class="top">
-      <div class="brand"><span class="dot"></span>STUDY OS · v3.3</div>
+      <div class="brand"><span class="dot"></span>STUDY OS · v3.4</div>
       <span class="pill" id="syncBadge">Sync off</span>
     </div>
 
@@ -86,7 +88,6 @@
       <div class="row" style="margin-bottom:6px">
         <button class="chip active" id="mFocus">Focus 50m</button>
         <button class="chip" id="mBreak">Break 10m</button>
-        <button class="chip" id="mLunch">🍽 Lunch 30m</button>
       </div>
       <div class="muted" style="text-align:center" id="activeCycleTag">Cycle I · Deep</div>
       <div class="clock" id="clock">50:00</div>
@@ -130,7 +131,7 @@
     <div class="card">
       <div class="row-between">
         <h2 style="margin:0">☁ Google Drive Sync</h2>
-        <button class="btn btn-crimson btn-sm" id="btnSyncNow">🔄 Sync Now</button>
+        <button class="btn btn-crimson" id="btnSyncNow">🔄 Sync Now</button>
       </div>
       <p class="muted" id="syncStatusText" style="margin:0 0 8px">Auto-syncs with your PC via Google Drive (works on 5G &amp; offline queue).</p>
       <details id="syncSettingsDrawer">
@@ -283,7 +284,7 @@
     }
 
     // Persistent Phone Timer (with Midnight Reset Guard)
-    const defaultTimer = () => ({ date: localYMD(), mode: "focus", cycleNum: 1, running: false, overflow: false, overflowStart: 0, endTime: 0, remSec: FOCUS_MIN * 60 });
+    const defaultTimer = () => ({ date: localYMD(), mode: "focus", cycleNum: 1, running: false, overflow: false, overflowStart: 0, pause_started_ms: 0, endTime: 0, remSec: FOCUS_MIN * 60 });
     let timer = defaultTimer();
     try {
       const savedT = JSON.parse(localStorage.getItem(TIMER_KEY) || "null");
@@ -298,7 +299,7 @@
       localStorage.setItem(TIMER_KEY, JSON.stringify(timer));
       syncWakeLock(timer.running);
     }
-    function durSec(m) { return m === "break" ? 600 : m === "lunch" ? 1800 : FOCUS_MIN * 60; }
+    function durSec(m) { return m === "break" ? 600 : FOCUS_MIN * 60; }
 
     function updateSyncBadge() {
       const b = document.getElementById("syncBadge");
@@ -436,32 +437,35 @@
       if (nextNum > lvl.total) return false;
       const nextC = d.cycles[nextNum - 1];
       if (!nextC || nextC.status === "done") return false;
-      const elapsed = diffHHMM(startStr, endStr);
-      if (elapsed < FOCUS_MIN + 15 || elapsed > FOCUS_MIN * 3) return false;
+      const curC = d.cycles[cycleNum - 1];
+      const pausedMin = Number((curC && curC.paused_min) || 0);
+      const actualStudy = diffHHMM(startStr, endStr) - pausedMin;
+      if (actualStudy < FOCUS_MIN + 10 || actualStudy > FOCUS_MIN + 100) return false;
 
-      const extra = elapsed - FOCUS_MIN;
-      const capEnd = minsToHHMM(parseMin(startStr) + FOCUS_MIN);
+      const extra = actualStudy - FOCUS_MIN;
+      const capEnd = minsToHHMM(parseMin(startStr) + FOCUS_MIN + pausedMin);
       const remNext = Math.max(0, FOCUS_MIN - extra);
       const rCur = ROMAN[cycleNum - 1] || cycleNum;
       const rNxt = ROMAN[nextNum - 1] || nextNum;
       const detail = extra >= FOCUS_MIN
         ? `mark Cycle ${rNxt} Done (${capEnd}–${endStr})`
         : `roll ${extra}m into Cycle ${rNxt} (${remNext}m left on timer)`;
+      const pauseNote = pausedMin > 0 ? ` (${pausedMin}m paused excluded)` : "";
 
-      if (!window.confirm(`Cycle ${rCur} ran ${elapsed}m (${extra}m over ${FOCUS_MIN}m).\n\nCap Cycle ${rCur} at ${startStr}–${capEnd} and ${detail}?`)) {
+      if (!window.confirm(`Cycle ${rCur} ran ${actualStudy}m study${pauseNote} — ${extra}m over ${FOCUS_MIN}m.\n\nCap Cycle ${rCur} at ${startStr}–${capEnd} and ${detail}?`)) {
         return false;
       }
       const ts = nowIso();
-      const curC = d.cycles[cycleNum - 1];
       curC.actual_start = startStr; curC.actual_end = capEnd; curC.status = "done"; curC.updated_at = ts;
       if (!nextC.title && curC.title) nextC.title = curC.title;
       nextC.actual_start = capEnd;
+      nextC.paused_min = 0;
       if (extra >= FOCUS_MIN) {
         nextC.status = "done"; nextC.actual_end = endStr; nextC.updated_at = ts;
         toast(`Split: Cycle ${rCur} (${startStr}–${capEnd}) + Cycle ${rNxt} Done!`);
       } else {
         nextC.updated_at = ts;
-        timer.mode = "focus"; timer.cycleNum = nextNum; timer.running = false; timer.overflow = false; timer.remSec = remNext * 60;
+        timer.mode = "focus"; timer.cycleNum = nextNum; timer.running = false; timer.overflow = false; timer.overflowStart = 0; timer.pause_started_ms = 0; timer.remSec = remNext * 60;
         saveTimer();
         toast(`Split: Cycle ${rCur} capped at ${capEnd} · Cycle ${rNxt} at ${remNext}:00`);
       }
@@ -525,6 +529,7 @@
               <strong>Cycle ${ROMAN[c.cycle_num - 1] || c.cycle_num}</strong>
               <button class="badge ${c.mode === "deep" ? "b-deep" : "b-light"}" data-mode="${c.cycle_num}">${c.mode === "deep" ? "Deep" : "Light"}</button>
               ${c.actual_start && c.actual_end ? `<button class="stamp-btn" data-edit-stamp="${c.cycle_num}" title="Tap to edit time">${c.actual_start}–${c.actual_end}</button>` : ""}
+              ${Number(c.paused_min || 0) > 0 ? `<span class="pause-tag">(+${Number(c.paused_min)}m paused)</span>` : ""}
             </div>
             <div class="row" style="gap:5px">
               <button class="btn btn-sm" data-play="${c.cycle_num}">▶</button>
@@ -550,8 +555,12 @@
       const btn = document.getElementById("btnToggle");
       const d = ensureDay(currentDate);
       const curCyc = d.cycles[Math.max(0, timer.cycleNum - 1)];
+      const pausedStatus =
+        timer.mode === "focus" && !timer.running && !timer.overflow && timer.pause_started_ms > 0
+          ? ` · Paused · ${Math.max(0, Math.floor((Date.now() - timer.pause_started_ms) / 60000))}m`
+          : "";
       document.getElementById("activeCycleTag").textContent =
-        timer.mode === "break" ? "Break (10m)" : timer.mode === "lunch" ? "🍽 Lunch (30m)" : `Cycle ${ROMAN[timer.cycleNum - 1] || timer.cycleNum} · ${curCyc.mode === "deep" ? "Deep" : "Light"}`;
+        timer.mode === "break" ? "Break (10m)" : `Cycle ${ROMAN[timer.cycleNum - 1] || timer.cycleNum} · ${curCyc.mode === "deep" ? "Deep" : "Light"}${pausedStatus}`;
 
       if (timer.overflow) {
         const ov = Math.min(900, Math.floor((Date.now() - timer.overflowStart) / 1000));
@@ -596,12 +605,11 @@
       btn.textContent = timer.running ? "Pause" : "Start";
       document.getElementById("mFocus").classList.toggle("active", timer.mode === "focus");
       document.getElementById("mBreak").classList.toggle("active", timer.mode === "break");
-      document.getElementById("mLunch").classList.toggle("active", timer.mode === "lunch");
     }
 
     function reset(m) {
       if (m) timer.mode = m;
-      timer.running = false; timer.overflow = false; timer.remSec = durSec(timer.mode);
+      timer.running = false; timer.overflow = false; timer.overflowStart = 0; timer.pause_started_ms = 0; timer.remSec = durSec(timer.mode);
       saveTimer(); tick();
     }
 
@@ -626,7 +634,6 @@
 
     document.getElementById("mFocus").onclick = () => reset("focus");
     document.getElementById("mBreak").onclick = () => reset("break");
-    document.getElementById("mLunch").onclick = () => { reset("lunch"); document.getElementById("btnToggle").click(); };
     document.getElementById("btnReset").onclick = () => reset();
     document.getElementById("btnToggle").onclick = () => {
       if (timer.overflow) {
@@ -636,10 +643,26 @@
       if (timer.running) {
         timer.remSec = Math.max(0, Math.ceil((timer.endTime - Date.now()) / 1000));
         timer.running = false;
+        timer.pause_started_ms = timer.mode === "focus" ? Date.now() : 0;
       } else {
         const d = ensureDay(currentDate);
         const c = d.cycles[timer.cycleNum - 1];
-        if (timer.mode === "focus" && !c.actual_start) { c.actual_start = hhmm(); c.updated_at = nowIso(); d.updated_at = nowIso(); saveDays(true); }
+        if (timer.mode === "focus") {
+          let dirty = false;
+          if (timer.pause_started_ms > 0) {
+            const pausedMins = Math.round((Date.now() - timer.pause_started_ms) / 60000);
+            if (pausedMins >= 1) {
+              c.paused_min = Number(c.paused_min || 0) + pausedMins;
+              c.updated_at = nowIso();
+              d.updated_at = nowIso();
+              dirty = true;
+              toast(`Resumed (+${pausedMins}m pause logged)`);
+            }
+            timer.pause_started_ms = 0;
+          }
+          if (!c.actual_start) { c.actual_start = hhmm(); c.updated_at = nowIso(); d.updated_at = nowIso(); dirty = true; }
+          if (dirty) { saveDays(true); render(); }
+        }
         timer.endTime = Date.now() + timer.remSec * 1000;
         timer.running = true;
       }
@@ -649,6 +672,12 @@
       const d = ensureDay(currentDate);
       const c = d.cycles[timer.cycleNum - 1];
       const ts = nowIso(); const endStr = hhmm();
+      if (timer.mode === "focus" && !timer.running && timer.pause_started_ms > 0) {
+        const pausedMins = Math.round((Date.now() - timer.pause_started_ms) / 60000);
+        if (pausedMins >= 1) c.paused_min = Number(c.paused_min || 0) + pausedMins;
+        timer.pause_started_ms = 0;
+        saveTimer();
+      }
       c.status = "done"; if (!c.actual_start) c.actual_start = endStr; c.actual_end = endStr; c.updated_at = ts; d.updated_at = ts;
       maybeAutoSetStreak(d);
       saveDays(true); render();
@@ -683,7 +712,16 @@
         const c = d.cycles[Number(db.dataset.done)-1];
         c.status = c.status === "done" ? "pending" : "done";
         const endStr = hhmm();
-        if (c.status === "done") { if (!c.actual_start) c.actual_start = endStr; c.actual_end = endStr; }
+        if (c.status === "done") {
+          if (timer.mode === "focus" && !timer.running && timer.pause_started_ms > 0 && c.cycle_num === timer.cycleNum) {
+            const pausedMins = Math.round((Date.now() - timer.pause_started_ms) / 60000);
+            if (pausedMins >= 1) c.paused_min = Number(c.paused_min || 0) + pausedMins;
+            timer.pause_started_ms = 0;
+            saveTimer();
+          }
+          if (!c.actual_start) c.actual_start = endStr;
+          c.actual_end = endStr;
+        }
         c.updated_at = ts; d.updated_at = ts;
         if (c.status === "done") maybeAutoSetStreak(d);
         saveDays(true); render();

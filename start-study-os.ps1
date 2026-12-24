@@ -1,5 +1,6 @@
 param(
-    [int]$Port = 8080
+    [int]$Port = 8080,
+    [switch]$NoBrowser
 )
 
 $ErrorActionPreference = "Stop"
@@ -37,7 +38,9 @@ try {
 }
 
 if ($PortOpen) {
-    Open-StudyBrowser -TargetUrl $Url
+    if (-not $NoBrowser) {
+        Open-StudyBrowser -TargetUrl $Url
+    }
     exit 0
 }
 
@@ -83,4 +86,6 @@ if (-not $PythonExe) {
 
 Start-Process -FilePath $PythonExe -ArgumentList "`"$AppFile`" $Port" -WorkingDirectory $ScriptDir -WindowStyle Hidden
 Start-Sleep -Milliseconds 850
-Open-StudyBrowser -TargetUrl $Url
+if (-not $NoBrowser) {
+    Open-StudyBrowser -TargetUrl $Url
+}

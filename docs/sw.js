@@ -1,4 +1,4 @@
-const CACHE_NAME = "gravity-study-os-pwa-v3.3";
+const CACHE_NAME = "gravity-study-os-pwa-v3.4";
 const ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (e) => {

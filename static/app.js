@@ -1,4 +1,4 @@
-/* Gravity Study OS v3.3 — Multi-Tab Safe Daily Cockpit Engine */
+/* Gravity Study OS v3.4 — Multi-Tab Safe Daily Cockpit Engine */
 (() => {
   "use strict";
 
@@ -127,7 +127,6 @@
 
   function getTimerDurationSec(mode) {
     if (mode === "break") return getEffectiveBreakMin() * 60;
-    if (mode === "lunch") return Number(state.settings.lunch_minutes || 30) * 60;
     return getEffectiveFocusMin() * 60;
   }
 
@@ -186,29 +185,31 @@
     if (nextNum > lvl.total) return false;
     const nextRec = state.cycles.find((c) => c.cycle_num === nextNum);
     if (nextRec && nextRec.status === "done") return false;
-    const elapsed = diffHHMM(startStr, endStr);
-    if (elapsed < focusM + 15 || elapsed > focusM * 3) return false;
+    const curRec = state.cycles.find((c) => c.cycle_num === cycleNum);
+    const pausedMin = Number((curRec && curRec.paused_min) || 0);
+    const actualStudy = diffHHMM(startStr, endStr) - pausedMin;
+    if (actualStudy < focusM + 10 || actualStudy > focusM + 100) return false;
 
-    const extra = elapsed - focusM;
-    const capEnd = minsToHHMM(parseTimeMin(startStr) + focusM);
+    const extra = actualStudy - focusM;
+    const capEnd = minsToHHMM(parseTimeMin(startStr) + focusM + pausedMin);
     const remForNext = Math.max(0, focusM - extra);
     const rCur = ROMAN[cycleNum - 1] || cycleNum;
     const rNxt = ROMAN[nextNum - 1] || nextNum;
     const detail = extra >= focusM
       ? `mark Cycle ${rNxt} Done (${capEnd}–${endStr})`
       : `roll ${extra}m into Cycle ${rNxt} (${remForNext}m left on timer)`;
+    const pauseNote = pausedMin > 0 ? ` (${pausedMin}m paused excluded)` : "";
 
-    if (!window.confirm(`Cycle ${rCur} ran ${elapsed}m (${extra}m over ${focusM}m).\n\nCap Cycle ${rCur} at ${startStr}–${capEnd} and ${detail}?`)) {
+    if (!window.confirm(`Cycle ${rCur} ran ${actualStudy}m study${pauseNote} — ${extra}m over ${focusM}m.\n\nCap Cycle ${rCur} at ${startStr}–${capEnd} and ${detail}?`)) {
       return false;
     }
-    const curRec = state.cycles.find((c) => c.cycle_num === cycleNum);
     await saveCycle(cycleNum, { status: "done", actual_start: startStr, actual_end: capEnd });
     const carryTitle = (nextRec && nextRec.title) ? nextRec.title : (curRec ? curRec.title : "");
     if (extra >= focusM) {
-      await saveCycle(nextNum, { title: carryTitle, status: "done", actual_start: capEnd, actual_end: endStr });
+      await saveCycle(nextNum, { title: carryTitle, status: "done", actual_start: capEnd, actual_end: endStr, paused_min: 0 });
       showToast(`Split: Cycle ${rCur} (${startStr}–${capEnd}) + Cycle ${rNxt} Done!`);
     } else {
-      await saveCycle(nextNum, { title: carryTitle, actual_start: capEnd });
+      await saveCycle(nextNum, { title: carryTitle, actual_start: capEnd, paused_min: 0 });
       await pushTimer({
         mode: "focus",
         cycle_num: nextNum,
@@ -300,13 +301,10 @@
           overflow_start_ms: Date.now(),
         });
         await saveCycle(finishedNum, { status: "done", actual_end: exactEndHHMM });
-        const finRec = state.cycles.find((c) => c.cycle_num === finishedNum);
         await maybeAutoSetStreakMark();
-        if (finRec && finRec.actual_start) await maybePromptOverrunSplit(finishedNum, finRec.actual_start, exactEndHHMM);
         notifyDesktop(`Cycle ${ROMAN[finishedNum - 1]} Complete!`, "Wrap up and click Start Break when ready.");
         showToast(`Cycle ${ROMAN[finishedNum - 1]} Done — click Start Break when ready.`);
       } else {
-        const wasLunch = t.mode === "lunch";
         const nextNum = getNextPendingCycleNum();
         await pushTimer({
           mode: "focus",
@@ -318,8 +316,8 @@
           end_time_ms: 0,
           remaining_sec: getTimerDurationSec("focus"),
         });
-        notifyDesktop(wasLunch ? "Lunch Over!" : "Break Over!", `Cycle ${ROMAN[nextNum - 1]} ready.`);
-        showToast(`${wasLunch ? "Lunch" : "Break"} over — Cycle ${ROMAN[nextNum - 1]} ready!`);
+        notifyDesktop("Break Over!", `Cycle ${ROMAN[nextNum - 1]} ready.`);
+        showToast(`Break over — Cycle ${ROMAN[nextNum - 1]} ready!`);
       }
     } finally {
       state.completingLock = false;
@@ -359,21 +357,24 @@
       clockEl.textContent = `${mm}:${ss}`;
       clockEl.classList.toggle("running", t.running);
       clockEl.classList.remove("overflow");
-      toggleBtn.textContent = t.running ? "Pause" : t.mode === "break" ? "Start Break" : t.mode === "lunch" ? "Start Lunch" : "Start";
+      toggleBtn.textContent = t.running ? "Pause" : t.mode === "break" ? "Start Break" : "Start";
 
       if (t.running) {
-        const tag = t.mode === "break" ? "Break" : t.mode === "lunch" ? "Lunch" : `Cycle ${roman}`;
+        const tag = t.mode === "break" ? "Break" : `Cycle ${roman}`;
         document.title = `${mm}:${ss} · ${tag} — Study OS`;
       } else {
-        document.title = "Gravity Study OS — v3.3";
+        document.title = "Gravity Study OS — v3.4";
       }
     }
 
     document.getElementById("btnModeFocus").classList.toggle("active", t.mode === "focus");
     document.getElementById("btnModeBreak").classList.toggle("active", t.mode === "break");
-    document.getElementById("btnModeLunch").classList.toggle("active", t.mode === "lunch");
+    const pausedStatus =
+      t.mode === "focus" && !t.running && !t.overflow && t.pause_started_ms > 0
+        ? ` · Paused · ${Math.max(0, Math.floor((Date.now() - t.pause_started_ms) / 60000))}m`
+        : "";
     document.getElementById("timerCycleLabel").textContent =
-      t.mode === "break" ? `Break · After Cycle ${roman}` : t.mode === "lunch" ? `🍽 Lunch & Reset` : `Cycle ${roman} · ${deep ? "Deep Work" : "Light Work"}`;
+      t.mode === "break" ? `Break · After Cycle ${roman}` : `Cycle ${roman} · ${deep ? "Deep Work" : "Light Work"}${pausedStatus}`;
   }
 
   async function toggleTimer() {
@@ -383,6 +384,46 @@
     const t = state.timer;
 
     if (t.overflow) {
+      if (t.overflow_start_ms > 0) {
+        const overflowMin = Math.round((Date.now() - t.overflow_start_ms) / 60000);
+        const lvl = getActiveLevelCfg();
+        const focusM = getEffectiveFocusMin();
+        const nextNum = t.cycle_num + 1;
+        const nextRec = state.cycles.find((c) => c.cycle_num === nextNum);
+        const curRec = state.cycles.find((c) => c.cycle_num === t.cycle_num);
+        if (10 <= overflowMin && overflowMin <= 100 && nextNum <= lvl.total && (!nextRec || nextRec.status !== "done")) {
+          const rCur = ROMAN[t.cycle_num - 1] || t.cycle_num;
+          const rNxt = ROMAN[nextNum - 1] || nextNum;
+          const remForNext = Math.max(0, focusM - overflowMin);
+          const actionText = overflowMin >= focusM
+            ? `mark Cycle ${rNxt} Done (${overflowMin}m rolled over)`
+            : `roll +${overflowMin}m into Cycle ${rNxt} (${remForNext}m left on timer)`;
+          if (window.confirm(`Cycle ${rCur} overflowed +${overflowMin}m past 00:00.\n\nOK: ${actionText}\nCancel: discard overflow and start ${getEffectiveBreakMin()}m Break`)) {
+            const carryTitle = (nextRec && nextRec.title) ? nextRec.title : (curRec ? curRec.title : "");
+            const endStr = nowHHMM();
+            const capStart = (curRec && curRec.actual_end) ? curRec.actual_end : minsToHHMM(parseTimeMin(endStr) - overflowMin);
+            if (overflowMin >= focusM) {
+              await saveCycle(nextNum, { title: carryTitle, status: "done", actual_start: capStart, actual_end: endStr, paused_min: 0 });
+              await maybeAutoSetStreakMark();
+              showToast(`Rolled +${overflowMin}m — Cycle ${rNxt} marked Done!`);
+            } else {
+              await saveCycle(nextNum, { title: carryTitle, actual_start: capStart, paused_min: 0 });
+              await pushTimer({
+                mode: "focus",
+                cycle_num: nextNum,
+                running: false,
+                overflow: false,
+                overflow_start_ms: 0,
+                pause_started_ms: 0,
+                end_time_ms: 0,
+                remaining_sec: remForNext * 60,
+              });
+              showToast(`Rolled +${overflowMin}m into Cycle ${rNxt} (${remForNext}:00 left)`);
+              return;
+            }
+          }
+        }
+      }
       const bSec = getTimerDurationSec("break");
       await pushTimer({
         mode: "break",
@@ -443,20 +484,6 @@
       end_time_ms: 0,
       remaining_sec: getTimerDurationSec(mode),
     });
-  }
-
-  async function startLunchTimer() {
-    const sec = getTimerDurationSec("lunch");
-    await pushTimer({
-      mode: "lunch",
-      running: true,
-      overflow: false,
-      overflow_start_ms: 0,
-      pause_started_ms: 0,
-      remaining_sec: sec,
-      end_time_ms: Date.now() + sec * 1000,
-    });
-    showToast(`🍽 Lunch timer started (${state.settings.lunch_minutes || 30}m)`);
   }
 
   // -------------------- Rendering --------------------
@@ -936,7 +963,6 @@
     state.selectedModalLevel = state.dayLog.level || state.settings.level || "starter_6";
     document.querySelectorAll("#levelChoiceGrid .level-opt").forEach((b) => b.classList.toggle("active", b.dataset.lvl === state.selectedModalLevel));
     document.getElementById("setCycleMin").value = state.settings.cycle_minutes || "50";
-    document.getElementById("setLunchMin").value = state.settings.lunch_minutes || "30";
     document.getElementById("setBedtime").value = state.settings.bedtime || "23:00";
     document.getElementById("setGravityPath").value = state.settings.gravity_path || state.settings.resolved_gravity_path || "";
     document.getElementById("setDriveSyncUrl").value = state.settings.drive_sync_url || "";
@@ -995,13 +1021,19 @@
     document.getElementById("btnTimerReset").addEventListener("click", () => resetTimer());
     document.getElementById("btnModeFocus").addEventListener("click", () => resetTimer("focus"));
     document.getElementById("btnModeBreak").addEventListener("click", () => resetTimer("break"));
-    document.getElementById("btnModeLunch").addEventListener("click", startLunchTimer);
     document.getElementById("btnTimerDone").addEventListener("click", async () => {
       const cNum = state.timer.cycle_num;
       const endStr = nowHHMM();
       const exRec = state.cycles.find((c) => c.cycle_num === cNum);
       const startStr = (exRec && exRec.actual_start) ? exRec.actual_start : endStr;
-      await saveCycle(cNum, { status: "done", actual_start: startStr, actual_end: endStr });
+      const patch = { status: "done", actual_start: startStr, actual_end: endStr };
+      const wasPaused = state.timer.mode === "focus" && !state.timer.running && state.timer.pause_started_ms > 0;
+      if (wasPaused) {
+        const pausedMins = Math.round((Date.now() - state.timer.pause_started_ms) / 60000);
+        if (pausedMins >= 1) patch.add_paused_min = pausedMins;
+      }
+      await saveCycle(cNum, patch);
+      if (wasPaused) await pushTimer({ pause_started_ms: 0 });
       await maybeAutoSetStreakMark();
       const didSplit = await maybePromptOverrunSplit(cNum, startStr, endStr);
       if (!didSplit) {
@@ -1040,7 +1072,6 @@
       state.dayLog = res.day_log;
       state.pulse = res.pulse;
       state.streak = res.streak;
-      if (!state.timer.running && !state.timer.overflow) await resetTimer(state.timer.mode);
       renderAll();
       showToast(nextVal ? "Low-Energy ON (½ cycles)" : "Low-Energy OFF");
     });
@@ -1048,7 +1079,9 @@
       const nextVal = state.dayLog.sprint_25_mode ? 0 : 1;
       const res = await apiPost("/api/day-log", { sprint_25_mode: nextVal });
       state.dayLog = res.day_log;
-      if (!state.timer.running && !state.timer.overflow) await resetTimer(state.timer.mode);
+      const rem = state.timer.remaining_sec;
+      const atFull = rem === 50 * 60 || rem === 25 * 60 || rem === 10 * 60 || rem === 5 * 60;
+      if (!state.timer.running && !state.timer.overflow && atFull) await resetTimer(state.timer.mode);
       renderAll();
       showToast(nextVal ? "25/5 Sprint ON" : "Back to 50/10");
     });
@@ -1248,7 +1281,14 @@
         const nextSt = existing && existing.status === "done" ? "pending" : "done";
         const startStr = existing && existing.actual_start ? existing.actual_start : nowHHMM();
         const endStr = nextSt === "done" ? (existing && existing.actual_end ? existing.actual_end : nowHHMM()) : "";
-        await saveCycle(n, { status: nextSt, actual_start: startStr, actual_end: endStr });
+        const patch = { status: nextSt, actual_start: startStr, actual_end: endStr };
+        const wasPaused = nextSt === "done" && state.timer.mode === "focus" && !state.timer.running && state.timer.pause_started_ms > 0 && n === state.timer.cycle_num;
+        if (wasPaused) {
+          const pausedMins = Math.round((Date.now() - state.timer.pause_started_ms) / 60000);
+          if (pausedMins >= 1) patch.add_paused_min = pausedMins;
+        }
+        await saveCycle(n, patch);
+        if (wasPaused) await pushTimer({ pause_started_ms: 0 });
         if (nextSt === "done") {
           await maybeAutoSetStreakMark();
           await maybePromptOverrunSplit(n, startStr, endStr);
@@ -1286,7 +1326,6 @@
       await apiPost("/api/settings", {
         level: state.selectedModalLevel,
         cycle_minutes: document.getElementById("setCycleMin").value,
-        lunch_minutes: document.getElementById("setLunchMin").value,
         bedtime: document.getElementById("setBedtime").value || "23:00",
         gravity_path: document.getElementById("setGravityPath").value.trim(),
         drive_sync_url: document.getElementById("setDriveSyncUrl").value.trim(),

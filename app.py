@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Gravity Study OS (v3.3) — Minimalist Local-First Daily Cockpit
+Gravity Study OS (v3.4) — Minimalist Local-First Daily Cockpit
 Strictly READ-ONLY on local Gravity workspace (~/Gravity).
 Zero third-party dependencies (Python 3 stdlib only).
 """
@@ -1736,7 +1736,7 @@ def run_server(port: int = 8080):
     # Bind to 0.0.0.0 so phone on same home router (Ethernet PC + Wi-Fi phone) can connect
     server = ThreadingHTTPServer(("0.0.0.0", port), StudyOSHandler)
     SERVER_INSTANCE = server
-    print(f"Gravity Study OS v3.3 running at http://127.0.0.1:{port} (LAN: http://{get_lan_ip()}:{port})", flush=True)
+    print(f"Gravity Study OS v3.4 running at http://127.0.0.1:{port} (LAN: http://{get_lan_ip()}:{port})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
